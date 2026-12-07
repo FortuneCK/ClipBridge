@@ -106,7 +106,7 @@ If you'd rather choose what lands on the clipboard, turn off
   `python3 tools/make_icon.py`.
 - **Linux:** `sh linux/build.sh` builds `dist/clipbridge_<version>_amd64.deb` and a `.tar.gz`.
   It needs Go, gcc, pkg-config, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`.
-- **Android:** `gradle -p android assembleDebug`, with the Android SDK (platform 35) and JDK 17.
+- **Android:** `gradle -p android assembleRelease`, with the Android SDK (platform 35) and JDK 17.
   It uses AndroidX, Material Components, and Google's code scanner from Play services for QR pairing
   (this needs no camera permission).
 - **GitHub:** the workflow in `.github/workflows/build.yml` builds Windows, Linux and Android on every push.
@@ -153,3 +153,10 @@ Install [Tailscale](https://tailscale.com) (free) on both the PC and the phone a
 same account. Then in ClipBridge on the phone, type the PC's Tailscale address (100.x.x.x)
 instead of its Wi-Fi address. **Find my PC** won't find it across networks, so type it in.
 Tailscale also encrypts the traffic.
+
+## Licence
+
+Copyright (c) 2026 MukomanaTech. ClipBridge is released under the
+[PolyForm Shield License 1.0.0](LICENSE): you're free to use it, at home or at work, and to read,
+change and share the code, but not to sell it or offer anything built from it that competes with
+ClipBridge.
