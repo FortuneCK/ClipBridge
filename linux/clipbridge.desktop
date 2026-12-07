@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ClipBridge
+GenericName=Clipboard sync
+Comment=Share your clipboard between this PC and your phones, tablets and other PCs
+Exec=clipbridge
+Icon=clipbridge
+Terminal=false
+Categories=Utility;Network;
+Keywords=clipboard;copy;paste;sync;phone;android;
+StartupWMClass=clipbridge
+StartupNotify=true

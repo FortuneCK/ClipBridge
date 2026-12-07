@@ -1,0 +1,32 @@
+<resources>
+    <style name="AppTheme" parent="Theme.Material3.DayNight">
+        <item name="colorPrimary">#95D5B2</item>
+        <item name="colorOnPrimary">#003825</item>
+        <item name="colorPrimaryContainer">#115139</item>
+        <item name="colorOnPrimaryContainer">#B1F1CE</item>
+        <item name="colorSecondary">#B3CCBE</item>
+        <item name="colorOnSecondary">#1F352A</item>
+        <item name="colorSecondaryContainer">#354B40</item>
+        <item name="colorOnSecondaryContainer">#CFE9D9</item>
+        <item name="colorTertiary">#A5CCDE</item>
+        <item name="colorOnTertiary">#073543</item>
+        <item name="colorTertiaryContainer">#244C5B</item>
+        <item name="colorOnTertiaryContainer">#C1E8FB</item>
+        <item name="colorError">#FFB4AB</item>
+        <item name="android:colorBackground">#0F1511</item>
+        <item name="colorSurface">#0F1511</item>
+        <item name="colorOnSurface">#DFE4DF</item>
+        <item name="colorSurfaceVariant">#404943</item>
+        <item name="colorOnSurfaceVariant">#C0C9C1</item>
+        <item name="colorSurfaceContainerLowest">#0A0F0C</item>
+        <item name="colorSurfaceContainerLow">#171D1A</item>
+        <item name="colorSurfaceContainer">#1B211E</item>
+        <item name="colorSurfaceContainerHigh">#262B28</item>
+        <item name="colorSurfaceContainerHighest">#303633</item>
+        <item name="colorOutline">#8A938C</item>
+        <item name="colorOutlineVariant">#404943</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+    </style>
+</resources>

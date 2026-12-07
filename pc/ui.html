@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipBridge</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root {
+  --accent: #2e6b4f; --accent-ink: #fff; --accent-soft: #e3efe8;
+  --bg: #f4f6f5; --card: #fff; --ink: #18201c; --muted: #5b6761; --line: #dde3df;
+  --danger: #a3302a; --radius: 12px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #7cc7a0; --accent-ink: #0e1a13; --accent-soft: #20332a;
+    --bg: #111513; --card: #1a201c; --ink: #e8eee9; --muted: #9aa8a0; --line: #2b342f; --danger: #f08a80; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html, body { height: 100%; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+header.top { display: flex; align-items: center; gap: 14px 22px; padding: 0 28px; max-width: 1600px; margin: 0 auto; flex-wrap: wrap; min-height: 60px; }
+header.top h1 { font-size: 20px; margin: 0; }
+header.top .pill { margin-left: auto; }
+.pill { margin: 0; padding: 4px 12px; border-radius: 999px; font-size: 13px; background: var(--card); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.on { background: var(--accent-soft); color: var(--ink); border-color: transparent; }
+.pill.on::before { content: "● "; color: var(--accent); }
+.pill.paused { background: #f6e7c8; color: #5c4210; border-color: transparent; }
+@media (prefers-color-scheme: dark) { .pill.paused { background: #4a3a17; color: #f3dfb0; } }
+[role=tablist] { display: flex; gap: 4px; align-self: stretch; }
+[role=tab] { font: inherit; background: none; border: 0; padding: 18px 14px 15px; color: var(--muted); border-bottom: 3px solid transparent; cursor: pointer; border-radius: 0; }
+[role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+main { padding: 20px 28px 48px; max-width: 1600px; margin: 0 auto; }
+#panel-devices, #panel-settings { max-width: 860px; }
+.toolbar { position: sticky; top: var(--barh, 61px); z-index: 4; background: var(--bg); padding: 4px 0 8px; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 6px 12px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.danger { color: var(--danger); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.toolbar input { max-width: 560px; }
+.toolbar input { flex: 1; min-width: 180px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.toolbar select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.muted { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
+ol.list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); align-items: start; }
+ol.list > li { min-width: 0; }
+@media (max-width: 620px) { ol.list { grid-template-columns: 1fr; } header.top { padding: 0 16px; } main { padding: 14px 16px 40px; } }
+.card { display: flex; flex-direction: column; }
+.card .row { margin-top: auto; padding-top: 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.card h3 { font-size: 13px; font-weight: 600; margin: 0 0 8px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+.tag.pc { background: transparent; border: 1px solid var(--line); }
+.text { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+.textbox.collapsed .text { max-height: 11.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.more { margin-top: 6px; font-size: 13px; padding: 2px 10px; }
+.card img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0/16px 16px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.row .meta { flex: 1; color: var(--muted); font-size: 13px; }
+.empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+.empty img { opacity: .5; }
+.qrbox { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; }
+.qrbox img { image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 10px; }
+.qrbox div { flex: 1; min-width: 220px; }
+.qrbox h3, #panel-devices h3 { font-size: 15px; margin: 0 0 6px; }
+#panel-devices h2 { margin-top: 22px; }
+#panel-devices h2:first-child { margin-top: 6px; }
+ul.devs { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.dev { display: flex; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.dev .ico { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); position: relative; }
+.dev .ico svg { width: 28px; height: 28px; }
+.dev .ico .on { position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--card); background: #9aa8a0; }
+.dev.online .ico .on { background: #2fa66a; }
+.dev .who { flex: 1; min-width: 0; }
+.dev h3 { margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev .sub { color: var(--muted); font-size: 13px; }
+.dev .badge { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); margin-left: 6px; vertical-align: 2px; }
+#requests { display: grid; gap: 10px; margin-bottom: 16px; }
+.req { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--card); border: 2px solid var(--accent); border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 4px 18px #0001; }
+.req .ico { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.req .ico svg { width: 26px; height: 26px; }
+.req p { margin: 0; flex: 1; min-width: 220px; }
+.req p small { display: block; color: var(--muted); }
+.banner { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--accent-soft); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; }
+.banner.bad { background: #f6e1df; } @media (prefers-color-scheme: dark) { .banner.bad { background: #452523; } }
+.banner p { margin: 0; flex: 1; min-width: 200px; }
+details.more-opts { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; margin-top: 12px; }
+details.more-opts summary { cursor: pointer; font-weight: 600; }
+.form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-top: 10px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.form input { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); min-width: 120px; }
+ul.found { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+ul.found li { display: flex; gap: 10px; align-items: center; }
+.tag svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+dl.pair { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+dl.pair dt { color: var(--muted); }
+dl.pair dd { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.code { font: 600 24px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+.addr { font: 600 17px ui-monospace, Consolas, monospace; }
+.opt { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+.opt input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.opt small { display: block; color: var(--muted); font-size: 13px; }
+h2 { font-size: 17px; margin: 6px 0 10px; }
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+/* ---- ⋮ menu ---- */
+.more { position: relative; }
+.more > button { width: 40px; height: 40px; padding: 0; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink); }
+.more > button:hover { background: var(--accent-soft); }
+.more svg { width: 22px; height: 22px; fill: currentColor; }
+.menu { position: absolute; right: 0; top: 46px; z-index: 20; min-width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 10px 30px #0003; transform-origin: top right; transform: scale(.94); opacity: 0; visibility: hidden; transition: transform .16s cubic-bezier(.2,0,0,1), opacity .16s, visibility 0s .16s; }
+.menu.open { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
+.menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 12px; border-radius: 6px; }
+.menu button:hover, .menu button:focus-visible { background: var(--accent-soft); outline: none; }
+/* ---- tutorial ---- */
+.tut-back { position: fixed; inset: 0; z-index: 50; background: rgb(10 16 13 / .45); display: grid; place-items: center; padding: 20px; opacity: 0; transition: opacity .25s; }
+.tut-back.show { opacity: 1; }
+.tut { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--card); border-radius: 24px; padding: 18px 28px 22px; box-shadow: 0 30px 80px #0005; display: flex; flex-direction: column; transform: translateY(14px) scale(.97); transition: transform .35s cubic-bezier(.2,0,0,1); }
+.tut-back.show .tut { transform: none; }
+.tut .skiprow { display: flex; justify-content: flex-end; min-height: 40px; }
+.tut .flat { border: 0; background: none; color: var(--accent); font-weight: 600; padding: 8px 14px; border-radius: 20px; }
+.tut .flat:hover { background: var(--accent-soft); }
+.tut .pg { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 0 20px; min-height: 340px; justify-content: center; }
+.tut .circle { width: 124px; height: 124px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.tut .circle svg { width: 58px; height: 58px; }
+.tut .stp { margin-top: 26px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.tut h2 { margin: 6px 0 0; font-size: 24px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.tut .bd { margin: 10px 0 0; color: var(--muted); font-size: 15.5px; max-width: 42ch; }
+.tut .dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
+.tut .dots span { height: 8px; width: 8px; border-radius: 4px; background: var(--line); transition: width .32s cubic-bezier(.2,0,0,1), background-color .32s; }
+.tut .dots span.on { width: 24px; background: var(--accent); }
+.tut .navrow { display: flex; justify-content: space-between; align-items: center; }
+.tut .navrow .primary { min-width: 130px; padding: 9px 20px; border-radius: 20px; font-weight: 600; }
+@keyframes tpop { from { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } to { transform: none } }
+@keyframes trise { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .menu, .tut-back, .tut, .tut .dots span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="bar">
+<header class="top">
+  <img src="/icon.png" alt="" width="34" height="34">
+  <h1>ClipBridge</h1>
+  <div role="tablist" aria-label="ClipBridge sections">
+  <button role="tab" id="tab-history" aria-controls="panel-history" aria-selected="true">History</button>
+  <button role="tab" id="tab-devices" aria-controls="panel-devices" aria-selected="false" tabindex="-1">Devices</button>
+  <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
+  <p id="status" class="pill">Starting…</p>
+  <div class="more">
+    <button id="moreBtn" aria-label="More options" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+    <div class="menu" id="moreMenu" role="menu" aria-label="More options">
+      <button role="menuitem" id="menuTutorial">How to use ClipBridge</button>
+      <button role="menuitem" id="menuClear">Clear history</button>
+    </div>
+  </div>
+</header>
+</div>
+
+<div class="tut-back" id="tutBack" hidden>
+  <div class="tut" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="skiprow"><button class="flat" id="tutSkip">Skip</button></div>
+    <div class="pg" id="tutPage">
+      <div class="circle" id="tutCircle" aria-hidden="true"></div>
+      <div class="stp" id="tutStep"></div>
+      <h2 id="tutTitle" aria-live="polite"></h2>
+      <p class="bd" id="tutBody"></p>
+    </div>
+    <div class="dots" id="tutDots" aria-hidden="true"></div>
+    <div class="navrow"><button class="flat" id="tutPrev">Back</button><button class="primary" id="tutNext">Next</button></div>
+  </div>
+</div>
+
+<main>
+  <div id="requests" role="region" aria-label="Devices asking to connect" hidden></div>
+  <section id="panel-history" role="tabpanel" aria-labelledby="tab-history">
+    <h2 class="sr-only">History</h2>
+    <div class="toolbar">
+      <label for="search" class="sr-only">Search history</label>
+      <input id="search" type="search" placeholder="Search history" autocomplete="off">
+      <label for="filter" class="sr-only">Show</label>
+      <select id="filter">
+        <option value="all">Everything</option>
+        <option value="device">From other devices</option>
+        <option value="pc">Copied on this PC</option>
+        <option value="text">Text only</option>
+        <option value="image">Images only</option>
+      </select>
+      <button id="clear" class="danger">Clear history</button>
+    </div>
+    <p id="count" class="muted"></p>
+    <ol id="list" class="list" aria-labelledby="tab-history"></ol>
+    <div id="empty" class="empty" hidden>
+      <img src="/icon.png" alt="" width="56" height="56">
+      <p>Nothing here yet.<br>Copy something on this PC or on one of your devices.</p>
+    </div>
+  </section>
+
+  <section id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
+    <div id="joinBanner" class="banner" hidden></div>
+    <h2>Devices</h2>
+    <p class="muted" id="devIntro">Everything copied on one of these is sent to all the others.</p>
+    <ul class="devs" id="devList" aria-label="Devices"></ul>
+
+    <div id="addHub">
+      <h2>Add a device</h2>
+      <div class="qrbox">
+        <img id="qr" alt="Pairing QR code. Holds this PC's address, port and pairing code." width="232" height="232">
+        <div>
+          <h3>Phone or tablet</h3>
+          <p>In the ClipBridge app, open Settings, tap <strong>Scan QR code</strong> and point the camera at this code. A paired phone can also show this code from its Devices screen.</p>
+          <h3>Another PC</h3>
+          <p>On that PC, open ClipBridge, go to <strong>Devices</strong>, choose <strong>Join another PC</strong> and pick this one. It asks for the pairing code below.</p>
+          <h3>Over Bluetooth</h3>
+          <p>Pair the phone with this PC in Bluetooth settings first. Then in the app, set <strong>Connect using</strong> to <strong>Bluetooth</strong> and choose this PC. You'll be asked here to allow it; no code needed.</p>
+        </div>
+      </div>
+      <details class="more-opts">
+        <summary>Pairing details (to type in by hand)</summary>
+        <dl class="pair" style="margin-top:12px">
+          <dt>PC name</dt><dd id="pcName"></dd>
+          <dt>PC address</dt><dd id="addrs"></dd>
+          <dt>Port</dt><dd id="port" class="addr"></dd>
+          <dt>Pairing code</dt><dd><span id="code" class="code"></span><button id="copyCode">Copy</button><button id="newcode">Make a new code</button></dd>
+        </dl>
+        <p class="muted">The code is only for pairing. Each device then gets its own key, so a new code doesn't disconnect anything, and removing a device here cuts it off straight away. Devices must be on the same network as this PC.</p>
+      </details>
+    </div>
+
+    <div id="joinBox">
+      <details class="more-opts" id="joinDetails">
+        <summary>Join another PC instead</summary>
+        <p>Use this when another PC already runs ClipBridge and you want this PC to sync through it. This PC then stops accepting devices of its own.</p>
+        <button id="findPCs">Find PCs on this network</button>
+        <ul class="found" id="found"></ul>
+        <div class="form">
+          <label>PC address<input id="jHost" autocomplete="off"></label>
+          <label>Port<input id="jPort" value="8765" inputmode="numeric" size="6"></label>
+          <label>Pairing code<input id="jCode" autocomplete="off" spellcheck="false"></label>
+          <button id="joinBtn" class="primary">Join</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <h2>Settings</h2>
+    <label class="opt"><input type="checkbox" data-key="sendToPhone"><span><strong>Send this PC's copies to other devices</strong><small>Anything you copy on this PC goes to your other devices.</small></span></label>
+    <label class="opt"><input type="checkbox" data-key="acceptFromPhone"><span><strong>Accept items from other devices</strong><small>Things copied or sent on your other devices go onto this PC's clipboard.</small></span></label>
+    <label class="opt"><input type="checkbox" data-key="notify"><span><strong>Notify me when something arrives</strong><small id="notifyInfo">Shows a Windows notification with what arrived and which device sent it.</small></span></label>
+    <label class="opt"><input type="checkbox" data-key="bluetooth"><span><strong>Allow Bluetooth connections</strong><small id="btInfo">Phones and tablets set to Bluetooth in the ClipBridge app connect this way. Pair them with this PC in Windows Bluetooth settings first.</small></span></label>
+    <label class="opt"><input type="checkbox" data-key="paused"><span><strong>Pause syncing</strong><small>Stops syncing both ways until you turn this off. Also in the tray icon's menu.</small></span></label>
+    <label class="opt" id="startupOpt"><input type="checkbox" data-key="startWithWindows"><span><strong id="startupLabel">Start ClipBridge when Windows starts</strong><small>Starts quietly in the notification area, without opening this window.</small></span></label>
+    <p class="muted"><span id="closeInfo">Closing this window keeps ClipBridge running in the notification area (Windows key + B to reach it).</span> Copies from password managers that mark them private are never synced or saved. History keeps the last 300 items.</p>
+    <p class="muted" id="ver"></p>
+    <button id="quit" class="danger">Quit ClipBridge</button>
+  </section>
+</main>
+
+<div id="announce" class="sr-only" aria-live="polite"></div>
+<div id="toast" aria-hidden="true"></div>
+
+<script>
+"use strict";
+const ICONS = {
+  pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8.5 20h7M12 16v4"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>',
+  tablet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 18h2"/></svg>',
+};
+const TYPE_NAME = { pc: "PC", phone: "Phone", tablet: "Tablet" };
+function itemType(it) { return it.source === "pc" ? "pc" : (it.fromType || "phone"); }
+const $ = (id) => document.getElementById(id);
+let state = null;
+const cards = new Map(); // id -> li
+
+function api(path, body) {
+  const opts = { method: "POST", headers: { "X-ClipBridge": "1" } };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  return fetch(path, opts).then(async (r) => { if (!r.ok) throw new Error((await r.text()) || r.statusText); return r; });
+}
+
+let toastTimer;
+function say(msg) {
+  const a = $("announce");
+  a.textContent = "";
+  setTimeout(() => { a.textContent = msg; }, 50);
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function when(iso) {
+  const d = new Date(iso), now = new Date();
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = (day(now) - day(d)) / 864e5;
+  if (diff === 0) return "today " + time;
+  if (diff === 1) return "yesterday " + time;
+  return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + time;
+}
+
+function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+
+function title(it) {
+  const src = it.source === "pc" ? "Copied on this PC" : "From " + (it.device || "another device");
+  return src + ", " + when(it.time);
+}
+
+function makeCard(it) {
+  const li = document.createElement("li");
+  li.dataset.id = it.id;
+  const art = document.createElement("article");
+  art.className = "card";
+  const h = document.createElement("h3");
+  h.id = "h" + it.id;
+  art.setAttribute("aria-labelledby", h.id);
+  const tag = document.createElement("span");
+  tag.className = "tag" + (it.source === "pc" ? " pc" : "");
+  tag.setAttribute("aria-hidden", "true");
+  tag.innerHTML = ICONS[itemType(it)] + (it.source === "pc" ? "This PC" : TYPE_NAME[itemType(it)]);
+  const ht = document.createElement("span");
+  ht.className = "htext";
+  h.append(tag, ht);
+  art.append(h);
+
+  if (it.kind === "image") {
+    const a = document.createElement("a");
+    a.href = "/api/image/" + it.id; a.target = "_blank";
+    const img = document.createElement("img");
+    img.loading = "lazy"; img.src = "/api/image/" + it.id;
+    img.alt = it.w ? `Image, ${it.w} by ${it.h} pixels. Opens full size.` : "Image. Opens full size.";
+    a.append(img); art.append(a);
+  } else {
+    const box = document.createElement("div");
+    box.className = "textbox";
+    const pre = document.createElement("p");
+    pre.className = "text"; pre.textContent = it.text;
+    box.append(pre);
+    const long = it.truncated || it.text.length > 700 || it.text.split("\n").length > 10;
+    if (long) {
+      box.classList.add("collapsed");
+      const more = document.createElement("button");
+      more.className = "more"; more.setAttribute("aria-expanded", "false");
+      more.textContent = "Show all";
+      more.onclick = async () => {
+        const open = box.classList.toggle("collapsed") === false;
+        more.setAttribute("aria-expanded", String(open));
+        more.textContent = open ? "Show less" : "Show all";
+        if (open && it.truncated && !box.dataset.full) {
+          pre.textContent = await (await fetch(`/api/item/${it.id}/text`)).text();
+          box.dataset.full = "1";
+        }
+      };
+      box.append(more);
+    }
+    art.append(box);
+  }
+
+  const row = document.createElement("div");
+  row.className = "row";
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  meta.textContent = it.kind === "image"
+    ? [it.w ? `${it.w} × ${it.h}` : "", kb(it.size)].filter(Boolean).join(" · ")
+    : `${it.size.toLocaleString()} character${it.size === 1 ? "" : "s"}`;
+  const btn = (label, cls, fn) => {
+    const b = document.createElement("button");
+    b.textContent = label; if (cls) b.className = cls;
+    b.setAttribute("aria-describedby", h.id);
+    b.onclick = fn; return b;
+  };
+  row.append(meta,
+    btn("Copy", "primary", async () => {
+      try { await api(`/api/item/${it.id}/copy`); say("Copied to PC clipboard"); } catch (e) { say("Couldn't copy: " + e.message); }
+    }),
+    btn("Send to devices", "", async () => {
+      try {
+        await api(`/api/item/${it.id}/send`);
+        say(onlineCount() > 0 ? "Sent to your devices" : "Will reach your devices when they connect");
+      } catch (e) { say("Couldn't send: " + e.message); }
+    }),
+    btn("Delete", "danger", async () => {
+      const next = li.nextElementSibling || li.previousElementSibling;
+      try {
+        await api(`/api/item/${it.id}/delete`);
+        li.remove(); cards.delete(it.id);
+        const f = next && next.querySelector("button.primary");
+        (f || $("search")).focus();
+        say("Deleted");
+        refresh();
+      } catch (e) { say("Couldn't delete: " + e.message); }
+    }));
+  art.append(row);
+  li.append(art);
+  return li;
+}
+
+function matches(it, q, f) {
+  if (f === "pc") { if (it.source !== "pc") return false; }
+  else if (f === "device") { if (it.source === "pc") return false; }
+  else if (f === "text" || f === "image") { if (it.kind !== f) return false; }
+  if (!q) return true;
+  return it.kind === "text" ? it.text.toLowerCase().includes(q) : ("image picture " + (it.device || "")).includes(q);
+}
+
+function renderList() {
+  const list = $("list"), items = state.items;
+  const active = document.activeElement;
+  const seen = new Set();
+  let prev = null;
+  for (const it of items) {
+    seen.add(it.id);
+    let li = cards.get(it.id);
+    if (!li) { li = makeCard(it); cards.set(it.id, li); }
+    li.querySelector(".htext").textContent = title(it);
+    const want = prev ? prev.nextSibling : list.firstChild;
+    if (want !== li) list.insertBefore(li, want);
+    prev = li;
+  }
+  for (const [id, li] of cards) if (!seen.has(id)) { li.remove(); cards.delete(id); }
+  if (active && active !== document.activeElement && document.contains(active)) active.focus();
+  applyFilter();
+}
+
+function applyFilter() {
+  const q = $("search").value.trim().toLowerCase(), f = $("filter").value;
+  let shown = 0;
+  for (const it of state.items) {
+    const ok = matches(it, q, f);
+    cards.get(it.id).hidden = !ok;
+    if (ok) shown++;
+  }
+  const total = state.items.length;
+  $("count").textContent = total === 0 ? "" :
+    (shown === total ? `${total} item${total === 1 ? "" : "s"}` : `${shown} of ${total} items match`);
+  $("empty").hidden = total !== 0;
+  $("clear").disabled = total === 0;
+}
+
+function render() {
+  const s = state.settings;
+  const st = $("status");
+  const n = onlineCount(), j = state.join;
+  let cls = "", txt;
+  if (s.paused) { cls = " paused"; txt = "Paused"; }
+  else if (state.mode === "joined") {
+    if (j.removed) txt = "Removed from " + j.hubName;
+    else if (j.connected) { cls = " on"; txt = "Synced with " + j.hubName; }
+    else if (!j.error) txt = "Connecting to " + j.hubName + "…";
+    else txt = "Can't reach " + j.hubName;
+  } else if (n > 0) { cls = " on"; txt = n === 1 ? "1 device connected" : n + " devices connected"; }
+  else txt = state.devices.length > 1 ? "No devices connected" : "No devices paired yet";
+  st.className = "pill" + cls; st.textContent = txt;
+  renderDevices();
+  renderRequests();
+
+  const pr = state.pairing;
+  $("pcName").textContent = pr.pcName;
+  $("port").textContent = pr.port;
+  $("code").textContent = pr.code;
+  const qrSrc = "/api/qr.png?k=" + encodeURIComponent(pr.link);
+  if ($("qr").getAttribute("src") !== qrSrc) $("qr").src = qrSrc;
+  const addrs = $("addrs");
+  addrs.textContent = "";
+  if (!pr.addresses.length) addrs.textContent = "No network found. Connect this PC to Wi-Fi or a network cable.";
+  pr.addresses.forEach((a) => {
+    const s = document.createElement("span");
+    s.className = "addr"; s.textContent = a.ip;
+    const small = document.createElement("span");
+    small.className = "muted"; small.textContent = "(" + a.iface + ")";
+    addrs.append(s, " ", small, document.createElement("br"));
+  });
+
+  for (const box of document.querySelectorAll("input[data-key]")) {
+    if (box.dataset.busy) continue;
+    box.checked = !!s[box.dataset.key];
+  }
+  $("startupOpt").hidden = !s.startupSupported;
+  const bt = state.bluetooth || {};
+  const linux = state.os === "linux";
+  if (linux) {
+    $("notifyInfo").textContent = "Shows a desktop notification with what arrived and which device sent it.";
+    $("startupLabel").textContent = "Start ClipBridge when you log in";
+    $("closeInfo").textContent = "Closing this window keeps ClipBridge running in the background. Reopen it from the tray icon (if your desktop shows one) or your app menu.";
+  }
+  $("btInfo").textContent = "Phones and tablets set to Bluetooth in the ClipBridge app connect this way. Pair them with this PC in " + (linux ? "your system's" : "Windows") + " Bluetooth settings first. " +
+    (bt.state === "ready" ? "Status: ready." : bt.state === "unavailable" ? "Status: not available (" + bt.detail + ")." : "Status: off.");
+  $("ver").textContent = "ClipBridge " + state.version;
+  renderList();
+}
+
+function onlineCount() {
+  if (!state) return 0;
+  return state.devices.filter((d) => !d.you && !(d.hub && state.mode === "hub") && d.online).length;
+}
+
+let lastReqIds = "";
+function renderRequests() {
+  const box = $("requests"), reqs = state.requests || [];
+  const ids = reqs.map((r) => r.id).join(",");
+  if (ids === lastReqIds) return;
+  lastReqIds = ids;
+  box.textContent = "";
+  box.hidden = reqs.length === 0;
+  for (const r of reqs) {
+    const div = document.createElement("div");
+    div.className = "req";
+    const ico = document.createElement("div");
+    ico.className = "ico"; ico.innerHTML = ICONS[r.type] || ICONS.phone;
+    const p = document.createElement("p");
+    const how = r.via === "bluetooth" ? "Bluetooth" : "Wi-Fi";
+    p.innerHTML = "";
+    const strong = document.createElement("strong"); strong.textContent = r.name;
+    const small = document.createElement("small");
+    small.textContent = `${TYPE_NAME[r.type] || "Device"} asking to connect over ${how}. Only allow it if it's yours.`;
+    p.append(strong, " wants to connect", small);
+    const allow = document.createElement("button");
+    allow.className = "primary"; allow.textContent = "Allow"; allow.setAttribute("aria-label", "Allow " + r.name);
+    const deny = document.createElement("button");
+    deny.textContent = "Deny"; deny.setAttribute("aria-label", "Deny " + r.name);
+    const answer = async (a) => {
+      try { await api(`/api/requests/${r.id}/${a}`); say(a === "allow" ? r.name + " connected" : r.name + " was denied"); }
+      catch (e) { say(e.message); }
+      refresh();
+    };
+    allow.onclick = () => answer("allow");
+    deny.onclick = () => answer("deny");
+    div.append(ico, p, allow, deny);
+    box.append(div);
+  }
+  if (reqs.length) box.querySelector("button.primary").focus();
+}
+
+function renderDevices() {
+  const joined = state.mode === "joined", j = state.join;
+  const list = $("devList");
+  const keep = document.activeElement && list.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  list.textContent = "";
+  for (const d of state.devices) {
+    const li = document.createElement("li");
+    li.className = "dev" + (d.online ? " online" : "");
+    const ico = document.createElement("div");
+    ico.className = "ico"; ico.innerHTML = (ICONS[d.type] || ICONS.phone) + '<span class="on"></span>';
+    const who = document.createElement("div");
+    who.className = "who";
+    const h = document.createElement("h3");
+    h.textContent = d.name; h.title = d.name;
+    if (d.you) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "This PC"; h.append(b); }
+    else if (d.hub) { const b = document.createElement("span"); b.className = "badge"; b.textContent = "Hub"; h.append(b); }
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    const kind = TYPE_NAME[d.type] || "Device";
+    const seen = d.lastSeen && !d.lastSeen.startsWith("0001") ? "last seen " + when(d.lastSeen) : "not seen yet";
+    sub.textContent = d.hub && !joined ? kind + " · the hub, everything syncs through here"
+      : d.you ? kind + " · this computer"
+      : kind + " · " + (d.online ? "online" + (d.via === "bluetooth" ? " via Bluetooth" : d.via === "wifi" ? " via Wi-Fi" : "") : seen);
+    who.append(h, sub);
+    li.append(ico, who);
+    const removable = !d.hub && !d.you;
+    if (removable) {
+      const b = document.createElement("button");
+      b.className = "danger"; b.textContent = "Remove"; b.dataset.id = d.id;
+      b.setAttribute("aria-label", "Remove " + d.name);
+      b.onclick = async () => {
+        if (!confirm(`Remove ${d.name}? It stops syncing straight away and needs pairing again to come back.`)) return;
+        try { await api(`/api/devices/${encodeURIComponent(d.id)}/remove`); say(d.name + " removed"); refresh(); }
+        catch (e) { say("Couldn't remove: " + e.message); }
+      };
+      li.append(b);
+    }
+    li.setAttribute("aria-label", `${d.name}, ${kind}${d.hub ? ", hub" : ""}${d.you ? ", this PC" : ""}, ${d.online ? "online" : seen}`);
+    li.tabIndex = -1;
+    list.append(li);
+  }
+  if (keep) { const b = list.querySelector(`button[data-id="${CSS.escape(keep)}"]`); (b || $("devList")).focus(); }
+
+  $("addHub").hidden = joined;
+  $("joinBox").hidden = joined;
+  const banner = $("joinBanner");
+  banner.hidden = !joined;
+  if (joined) {
+    banner.className = "banner" + (j.connected || !j.error ? "" : " bad");
+    banner.textContent = "";
+    const p = document.createElement("p");
+    p.textContent = j.removed
+      ? `${j.hubName} removed this PC, so it isn't syncing. Leave, then join again with ${j.hubName}'s pairing code.`
+      : j.connected || !j.error ? `This PC syncs through ${j.hubName}. To add a phone or tablet, scan the QR code in ClipBridge on ${j.hubName}.`
+      : `This PC syncs through ${j.hubName}, but can't reach it right now (${j.error || "no answer"}). It keeps trying.`;
+    const leave = document.createElement("button");
+    leave.textContent = "Leave " + j.hubName;
+    leave.onclick = async () => {
+      if (!confirm(`Stop syncing through ${j.hubName}? This PC goes back to being its own hub.`)) return;
+      try { await api("/api/leave"); say("Left " + j.hubName); refresh(); } catch (e) { say(e.message); }
+    };
+    banner.append(p, leave);
+    $("devIntro").textContent = `Devices syncing through ${j.hubName}.`;
+  } else {
+    $("devIntro").textContent = "Everything copied on one of these is sent to all the others.";
+  }
+}
+
+async function joinPC(host, port, code) {
+  if (!host || !code) { say("Enter the other PC's address and its pairing code"); return; }
+  try {
+    await api("/api/join", { host, port: Number(port) || 8765, code });
+    say("Joined. This PC now syncs through the other PC.");
+    refresh();
+  } catch (e) { say("Couldn't join: " + e.message); }
+}
+
+let refreshing = null, again = false;
+async function refresh() {
+  if (refreshing) { again = true; return; }
+  refreshing = (async () => {
+    try {
+      state = await (await fetch("/api/state")).json();
+      render();
+      maybeFirstRunTutorial();
+    } catch {
+      const st = $("status"); st.className = "pill"; st.textContent = "ClipBridge isn't running";
+    }
+  })();
+  await refreshing; refreshing = null;
+  if (again) { again = false; refresh(); }
+}
+
+// keep the pinned search bar just below the top bar, however tall it is
+const bar = document.querySelector(".bar");
+new ResizeObserver(() => document.documentElement.style.setProperty("--barh", bar.offsetHeight + "px")).observe(bar);
+
+// tabs
+const tabs = [...document.querySelectorAll("[role=tab]")];
+function selectTab(t, focus) {
+  for (const x of tabs) {
+    const on = x === t;
+    x.setAttribute("aria-selected", String(on));
+    x.tabIndex = on ? 0 : -1;
+    $(x.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) t.focus();
+}
+tabs.forEach((t, i) => {
+  t.onclick = () => selectTab(t, false);
+  t.onkeydown = (e) => {
+    let j = null;
+    if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+    if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+    if (e.key === "Home") j = 0;
+    if (e.key === "End") j = tabs.length - 1;
+    if (j !== null) { e.preventDefault(); selectTab(tabs[j], true); }
+  };
+});
+
+$("search").oninput = applyFilter;
+$("search").onkeydown = (e) => { if (e.key === "Escape") { e.target.value = ""; applyFilter(); } };
+$("filter").onchange = applyFilter;
+$("clear").onclick = async () => {
+  if (!confirm("Delete everything in the history? This can't be undone.")) return;
+  try { await api("/api/clear"); say("History cleared"); refresh(); } catch (e) { say("Couldn't clear: " + e.message); }
+};
+$("copyCode").onclick = async () => {
+  try { await navigator.clipboard.writeText(state.pairing.code); say("Pairing code copied"); } catch { say("Couldn't copy"); }
+};
+$("findPCs").onclick = async () => {
+  const ul = $("found");
+  ul.textContent = ""; say("Looking for other PCs…");
+  let hubs = [];
+  try { hubs = await (await fetch("/api/discover")).json(); } catch {}
+  if (!hubs.length) { say("No other ClipBridge PCs found. You can type the address instead."); return; }
+  say(hubs.length === 1 ? "Found 1 PC" : `Found ${hubs.length} PCs`);
+  for (const h of hubs) {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.innerHTML = ICONS.pc; span.style.width = "22px"; span.style.display = "inline-flex";
+    const name = document.createElement("strong"); name.textContent = h.name;
+    const ip = document.createElement("span"); ip.className = "muted"; ip.textContent = h.ip;
+    const b = document.createElement("button");
+    b.textContent = "Use this PC"; b.setAttribute("aria-label", "Use " + h.name);
+    b.onclick = () => { $("jHost").value = h.ip; $("jPort").value = h.port; $("jCode").focus(); say("Now type " + h.name + "'s pairing code and choose Join"); };
+    li.append(span, name, ip, b); ul.append(li);
+  }
+};
+$("joinBtn").onclick = () => joinPC($("jHost").value.trim(), $("jPort").value.trim(), $("jCode").value.trim());
+$("jCode").onkeydown = (e) => { if (e.key === "Enter") $("joinBtn").click(); };
+$("newcode").onclick = async () => {
+  if (!confirm("Make a new pairing code? Paired devices stay connected; only new pairings need the new code.")) return;
+  try { await api("/api/newcode"); await refresh(); say("New pairing code: " + state.pairing.code.split("").join(" ")); } catch (e) { say(e.message); }
+};
+for (const box of document.querySelectorAll("input[data-key]")) {
+  box.onchange = async () => {
+    box.dataset.busy = "1";
+    try { await api("/api/settings", { [box.dataset.key]: box.checked }); }
+    catch (e) { box.checked = !box.checked; say("Couldn't change that: " + e.message); }
+    delete box.dataset.busy;
+    refresh();
+  };
+}
+$("quit").onclick = async () => {
+  if (!confirm("Quit ClipBridge? Syncing stops until you start it again.")) return;
+  try { await api("/api/quit"); } catch {}
+  document.body.innerHTML = '<main><h1>ClipBridge has quit</h1><p>You can close this window. Start ClipBridge again from its icon to resume syncing.</p></main>';
+  document.querySelector("h1").tabIndex = -1; document.querySelector("h1").focus();
+};
+
+// ---- ⋮ menu ----
+const moreBtn = $("moreBtn"), moreMenu = $("moreMenu");
+const menuItems = [...moreMenu.querySelectorAll("button")];
+function setMenu(open, focusBtn) {
+  moreMenu.classList.toggle("open", open);
+  moreBtn.setAttribute("aria-expanded", String(open));
+  if (open) menuItems[0].focus(); else if (focusBtn) moreBtn.focus();
+}
+moreBtn.onclick = (e) => { e.stopPropagation(); setMenu(!moreMenu.classList.contains("open")); };
+moreMenu.onkeydown = (e) => {
+  const i = menuItems.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); menuItems[(i + 1) % menuItems.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); menuItems[(i - 1 + menuItems.length) % menuItems.length].focus(); }
+  if (e.key === "Escape") setMenu(false, true);
+  if (e.key === "Tab") setMenu(false);
+};
+document.addEventListener("click", (e) => { if (!moreMenu.contains(e.target)) setMenu(false); });
+$("menuClear").onclick = () => { setMenu(false); $("clear").click(); };
+$("menuTutorial").onclick = () => { setMenu(false); openTutorial(); };
+
+// ---- tutorial: opens by itself the first time, and from ⋮ → How to use ClipBridge ----
+const TI = {
+  clip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1z"/><path d="M9 11h6M9 15h4"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM17.5 17.5H20.5V20.5H17.5z" fill="currentColor" stroke="none"/></svg>',
+  sync: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>',
+  devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="10" rx="1.5"/><path d="M6 18h6M9 14v4"/><rect x="17" y="8" width="5" height="11" rx="1"/></svg>',
+  tray: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 14h18M15 16h3"/></svg>',
+};
+const TSTEPS = [
+  ["clip", "Welcome to ClipBridge", "Copy on this PC and paste on your phone, or the other way round. Text and images both work."],
+  ["qr", "Connect your phone", "Install ClipBridge on your Android phone. Open the Devices tab here, then in the phone app go to Settings and tap Scan QR code."],
+  ["sync", "Just copy as usual", "What you copy on this PC goes to your devices by itself, and their copies land on this PC's clipboard. Choose which directions sync in Settings."],
+  ["copy", "Everything in your history", "The History tab keeps what you copied and received. Copy an item again, send it to your devices, or delete it. Search and filters help you find things."],
+  ["devices", "More devices, Wi-Fi or Bluetooth", "Add more phones, tablets and PCs from the Devices tab; other PCs can join this one. Phones can also connect over Bluetooth, which you can turn on in Settings."],
+  ["tray", "Runs quietly in the background", "Closing this window keeps ClipBridge running. Open it again from its tray icon or your app menu, and choose in Settings whether it starts when you sign in."],
+];
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let tutIndex = 0, tutBusy = false, tutReturn = null;
+const tutBack = $("tutBack"), tutPage = $("tutPage"), tutCircle = $("tutCircle");
+$("tutDots").innerHTML = TSTEPS.map(() => "<span></span>").join("");
+function tutBind(n) {
+  const s = TSTEPS[n];
+  tutCircle.innerHTML = TI[s[0]];
+  $("tutStep").textContent = "Step " + (n + 1) + " of " + TSTEPS.length;
+  $("tutTitle").textContent = s[1];
+  $("tutBody").textContent = s[2];
+  $("tutPrev").style.visibility = n ? "visible" : "hidden";
+  $("tutSkip").style.visibility = n === TSTEPS.length - 1 ? "hidden" : "visible";
+  $("tutNext").textContent = n === TSTEPS.length - 1 ? "Get started" : "Next";
+  [...$("tutDots").children].forEach((d, k) => d.classList.toggle("on", k === n));
+}
+function tutGo(t) {
+  if (t < 0 || t >= TSTEPS.length || t === tutIndex || tutBusy) return;
+  const dir = t > tutIndex ? 1 : -1;
+  if (reduceMotion) { tutIndex = t; tutBind(t); return; }
+  tutBusy = true;
+  tutPage.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${-dir * 56}px)`, opacity: 0 }],
+    { duration: 150, easing: "cubic-bezier(.3,0,.8,.15)", fill: "forwards" }).onfinish = () => {
+    tutIndex = t; tutBind(t);
+    tutCircle.animate([{ transform: `scale(.82) rotate(${-dir * 12}deg)` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.34,1.56,.64,1)" });
+    tutPage.animate([{ transform: `translateX(${dir * 56}px)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 340, easing: "cubic-bezier(.2,0,0,1)", fill: "forwards" }).onfinish = () => { tutBusy = false; };
+  };
+}
+function openTutorial() {
+  tutReturn = document.activeElement;
+  tutIndex = 0; tutBind(0);
+  tutBack.hidden = false;
+  tutPage.getAnimations().forEach((a) => a.cancel());
+  requestAnimationFrame(() => tutBack.classList.add("show"));
+  if (!reduceMotion) {
+    tutCircle.style.animation = "tpop .52s cubic-bezier(.34,1.56,.64,1) both";
+    ["tutStep", "tutTitle", "tutBody"].forEach((id, k) => { $(id).style.animation = `trise .42s cubic-bezier(.2,0,0,1) ${140 + 70 * k}ms both`; });
+    setTimeout(() => { tutCircle.style.animation = ""; ["tutStep", "tutTitle", "tutBody"].forEach((id) => { $(id).style.animation = ""; }); }, 900);
+  }
+  $("tutNext").focus();
+}
+function closeTutorial() {
+  tutBack.classList.remove("show");
+  setTimeout(() => { tutBack.hidden = true; }, reduceMotion ? 0 : 250);
+  if (state && !state.settings.tutorialSeen) api("/api/settings", { tutorialSeen: true }).catch(() => {});
+  if (state) state.settings.tutorialSeen = true;
+  if (tutReturn && tutReturn !== document.body) tutReturn.focus(); else moreBtn.focus();
+}
+$("tutNext").onclick = () => tutIndex === TSTEPS.length - 1 ? closeTutorial() : tutGo(tutIndex + 1);
+$("tutPrev").onclick = () => tutGo(tutIndex - 1);
+$("tutSkip").onclick = closeTutorial;
+tutBack.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); closeTutorial(); }
+  if (e.key === "ArrowRight" && !(e.target instanceof HTMLInputElement)) tutGo(tutIndex + 1);
+  if (e.key === "ArrowLeft") tutGo(tutIndex - 1);
+  if (e.key === "Tab") { // keep focus inside the dialog
+    const f = [...tutBack.querySelectorAll("button")].filter((b) => b.style.visibility !== "hidden");
+    const i = f.indexOf(document.activeElement);
+    e.preventDefault();
+    f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+  }
+});
+let tutChecked = false;
+function maybeFirstRunTutorial() {
+  if (tutChecked || !state) return;
+  tutChecked = true;
+  if (state.settings.tutorialSeen) return;
+  // Someone updating from an older version is already set up: don't interrupt them.
+  if (state.devices && state.devices.length > 1) { api("/api/settings", { tutorialSeen: true }).catch(() => {}); return; }
+  openTutorial();
+}
+
+const es = new EventSource("/api/events");
+es.addEventListener("state", refresh);
+es.addEventListener("request", (e) => { say(e.data + " wants to connect. Allow or deny it at the top of the window."); refresh(); });
+es.addEventListener("arrived", (e) => {
+  try { const d = JSON.parse(e.data); say("From " + (d.device || "another device") + ": " + d.preview); } catch {}
+  refresh();
+});
+es.onopen = refresh;
+refresh();
+</script>
+</body>
+</html>
