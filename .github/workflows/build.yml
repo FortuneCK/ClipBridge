@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build APK
+        run: gradle -p android assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipBridge-android
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Test
+        working-directory: pc
+        run: go test ./...
+      - name: Build ClipBridge.exe
+        working-directory: pc
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "0"
+        run: go build -trimpath -ldflags "-s -w -H windowsgui" -o ClipBridge.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipBridge-windows
+          path: pc/ClipBridge.exe
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Install GTK and WebKitGTK headers
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Build .deb and .tar.gz
+        run: sh linux/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipBridge-linux
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
