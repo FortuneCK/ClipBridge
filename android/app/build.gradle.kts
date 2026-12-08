@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,9 +17,34 @@ android {
         versionName = "0.8"
     }
 
+    // The permanent release key. It is never stored in the repo: it comes from
+    // android/keystore.properties on your own computer (git ignores it), or
+    // from environment variables in the GitHub build (set from repo secrets).
+    val keyProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun key(name: String, env: String): String? =
+        keyProps.getProperty(name) ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+    val storePath = key("storeFile", "CB_KEYSTORE_FILE")
+
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = rootProject.file(storePath)
+                storePassword = key("storePassword", "CB_KEYSTORE_PASSWORD")
+                keyAlias = key("keyAlias", "CB_KEY_ALIAS") ?: "clipbridge"
+                keyPassword = key("keyPassword", "CB_KEY_PASSWORD") ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Without the key (a fork, or a fresh checkout), fall back to the
+            // debug key so the build still produces an installable APK.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
