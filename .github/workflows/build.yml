@@ -16,12 +16,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Unpack the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CB_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "CB_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release key secret set; the APK is signed with a temporary key."
+          fi
       - name: Build APK
-        run: gradle -p android assembleDebug --no-daemon
+        env:
+          CB_KEYSTORE_PASSWORD: ${{ secrets.CB_KEYSTORE_PASSWORD }}
+        run: gradle -p android assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: ClipBridge-android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
 
   windows:
     runs-on: ubuntu-latest
